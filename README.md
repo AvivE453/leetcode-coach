@@ -44,9 +44,10 @@ The design in depth: [docs/DESIGN.md](docs/DESIGN.md), with a page each for the
 - **Trusting a reviewer that always sounds right.** Reading a few reviews doesn't show how often
   the AI is wrong, so flaws are planted in correct code, and running it decides what each one is. The
   prompt caught 97% on problems it was tuned on but 82% on new ones, so only new ones count.
-- **Finding solves that share an idea, not text.** Comparing raw code found the related problem in
-  62% of searches. Comparing a card (title, pattern, key trick, code) gained only 5 points at first,
-  and reached 79% with a newer tagging prompt and model, on a small test of 42 searches.
+- **Finding solves that share an idea, not text.** Two sliding-window solutions can look nothing
+  alike as code. So each solve is compared as a card that names its pattern and key trick, which
+  found the related problem in 79% of searches in a small test, against 62% for raw code. A problem
+  solved two ways keeps a card for each, so either approach finds it.
 - **Store the mastery score, or compute it?** A review can arrive days after its solve and change
   the past, and a stored score went stale whenever an update failed. Computing it from the whole
   history on every read takes 83 ms even with ten years of simulated solves, so nothing is stored.
