@@ -1,40 +1,82 @@
 # leetcode-coach
 
-A personal interview-prep coach that closes the loop on LeetCode practice: it remembers
-what you solved and *how*, tells you when to re-solve it, retrieves your own past
-solutions by algorithmic pattern, and plans each day around your measured weaknesses.
+A personal LeetCode coach: it remembers what you solved and *how*, tells you when to solve it
+again, finds your own past solutions by technique, and plans each day around your weak patterns.
 
-Solving 20–30 problems a week leaks. There is no record of which patterns are strong, no
-signal when a problem was "solved" without learning what it teaches, and no schedule that
-brings it back before you forget it. This fixes that.
+Solving 20–30 problems a week leaks. Nothing records which patterns are strong, nothing notices a
+problem that was solved without learning what it teaches, and nothing brings it back before it is
+forgotten. The coach does all three, and it measures the AI it relies on instead of trusting it.
+
+**Stack:** Python 3.12, FastAPI, Pydantic, SQLite (raw SQL, no ORM), NumPy, sentence-transformers
+(local embeddings), Claude API / OpenRouter (structured outputs), vanilla JavaScript (no build
+step), uv, pytest, Playwright, Ruff.
 
 ![Home page: progress, reviews due and per-pattern mastery](docs/images/home.png)
 
-## Install
+## How it works
 
-Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
-
-```bash
-uv sync --extra embed          # omit --extra embed to skip torch (no local embeddings)
-cp .env.example .env           # then add an OpenRouter or Anthropic API key; .env is gitignored
-uv run coach init              # download the problem catalog, create the database
+```mermaid
+flowchart LR
+    solve([Solve pasted<br/>in the browser]) --> db[(SQLite:<br/>every solve)]
+    db -- "code" --> ai[AI: tags the pattern,<br/>reviews on request]
+    ai -- "tags, review" --> db
+    db --> plan[Daily Plan]
+    db --> mastery[Mastery per pattern]
+    db --> similar[Similar past solves]
 ```
 
-## Use
+- **Tagging:** the AI names the approach your code used and the one the problem teaches. If they
+  don't match, the problem comes back for practice.
+- **Scheduling:** spaced repetition (SM-2) brings each problem back at growing intervals, and
+  sooner after a failure or a review that finds a bug.
+- **Mastery:** each pattern has a score from 1 to 5, built from how your solves went and what their
+  reviews found. Low scores decide which new problems you get.
+- **Without the AI:** a solve is saved before the AI is called, so it is never lost.
+  `coach enrich` tags it later.
 
-```bash
-uv run coach-web        # http://127.0.0.1:8000
-```
+The design in depth: [docs/DESIGN.md](docs/DESIGN.md), with a page each for the
+[database](docs/database.md), [practice history](docs/history.md), [logic](docs/logic.md),
+[language model](docs/llm.md), [search](docs/search.md), [web](docs/web.md),
+[tests](docs/testing.md) and [evals](docs/evals.md).
 
-Day-to-day use happens in the browser, on five pages over the same data:
+## Challenges
 
-| Page | What it gives you |
+- **Trusting a reviewer that always sounds right.** Reading a few reviews doesn't show how often
+  the AI is wrong, so flaws are planted in correct code, and running it decides what each one is. The
+  prompt caught 97% on problems it was tuned on but 82% on new ones, so only new ones count.
+- **Finding solves that share an idea, not text.** Comparing raw code found the related problem in
+  62% of searches. Comparing a card (title, pattern, key trick, code) gained only 5 points at first,
+  and reached 79% with a newer tagging prompt and model, on a small test of 42 searches.
+- **Store the mastery score, or compute it?** A review can arrive days after its solve and change
+  the past, and a stored score went stale whenever an update failed. Computing it from the whole
+  history on every read takes 83 ms even with ten years of simulated solves, so nothing is stored.
+
+The full reasoning: [evals](docs/evals.md#dev-and-test-and-what-the-results-taught),
+[search](docs/search.md#an-embedded-card-not-raw-code),
+[mastery](docs/logic.md#mastery-per-pattern).
+
+## How good is the AI?
+
+Reviews by Claude Sonnet 5, on 32 problems the prompt was never tuned on:
+
+| | Result | 95% interval |
+|---|---:|---:|
+| Planted flaws caught | 88% (74/84) | 79–93% |
+| Correct solutions called wrong | 3% (2/59) | 1–12% |
+
+The problems were drawn by a fixed seed, and every correct solution was written outside this repo.
+The prompt in use has gained one rule since and is not scored yet, and no free model is scored.
+Every run: [evals/RESULTS.md](evals/RESULTS.md).
+
+## The pages
+
+| Page | What it is for |
 |---|---|
-| **Daily Plan** | **Start here.** Today's problems under three headings of up to ten each: **Time to revisit** (reviews due by spaced repetition, most overdue first, topped up with curriculum progression when few are due), **Approach practice** (a problem you solved with the wrong approach, three days after you last tried it), and **Weak patterns** (new problems for the patterns your mastery scores say need work). Click a problem's name to log a solve of it, with its number filled in |
-| **Home** | Progress, every pattern you have practised with its mastery score, and the **I solved a question** button |
-| **Log a solve** | Paste a solution and it is stored, tagged by pattern, embedded, scheduled for review, compared with similar past solves, and flagged if you used the wrong approach |
-| **Solutions** | Every solve with its code, searchable by number or name, and structured feedback on any of them: what it got right, complexity, bugs, edge cases, a better approach — judged against the problem's own statement and constraints where LeetCode publishes them, fetched on the first review and kept. Stored after the first run, so looking again is free. A solve logged by mistake can be deleted, for good |
-| **Weekly Review** | The last seven days: every solve, and whether each pattern you used is going well, needs work, or has too little history to call |
+| **Daily Plan** | **Start here.** Up to ten problems under each of three headings: reviews that are due, problems solved with the wrong approach, and new problems for weak patterns |
+| **Home** | Progress, and the mastery score of every pattern you have practised |
+| **Log a solve** | Paste a solution: it is saved, tagged, scheduled, and compared with similar past solves |
+| **Solutions** | Every solve with its code, and an AI review on request: bugs, edge cases, complexity, a better approach |
+| **Weekly Review** | The last seven days, and whether each pattern is going well or needs work |
 
 ![Daily Plan: reviews due by spaced repetition, most overdue first](docs/images/daily-plan.png)
 
@@ -42,70 +84,33 @@ Day-to-day use happens in the browser, on five pages over the same data:
 
 ![AI review of a solve: pattern tag, complexity and what went well](docs/images/ai-review.png)
 
-Opening a page never spends money. The server binds to localhost and has no
-authentication, so keep it there; `COACH_WEB_HOST` / `COACH_WEB_PORT` move it.
+## Running it
 
-Three jobs have no page and stay on the command line:
-
-| Command | What it gives you |
-|---|---|
-| `coach init` | Creates the database and loads the problem catalog; also re-derives every review schedule from your attempts, so run it again after an upgrade |
-| `coach enrich` | Backfills tags and embeddings for anything logged while offline |
-| `coach similar <n>` / `--paste` | Your five most similar past solutions, by *algorithmic pattern* rather than text |
-
-A logged solve is never lost: with no API key it still saves, and `coach enrich` fills in
-the tags later.
-
-## Notes
-
-`COACH_MODEL` in `.env` picks the model that tags and reviews your solves; restart
-`coach-web` after changing it. Two kinds work, and you need a key only for the one you
-pick: a paid Claude name, like the default `claude-sonnet-5`, goes to Anthropic on
-`ANTHROPIC_API_KEY`; a free `vendor/model` name goes through
-[OpenRouter](https://openrouter.ai) on `OPENROUTER_API_KEY` - any free model there that
-supports structured outputs, and `.env.example` lists a few. The eval numbers below are
-Sonnet's; no free model has been scored. A free OpenRouter account
-allows 50 requests a day across all free models (1000 once it has bought $10 of credit);
-past that, solves still save and `coach enrich` tags them the next day.
-
-`COACH_DB=/tmp/scratch.db` points any command, `coach-web` included, at a throwaway
-database.
-
-Your database starts empty and grows from your first logged solve. `data/coach.db` is
-gitignored on purpose — it holds your practice history, not the tool — so it is the only
-copy of that history, and nothing in git backs it up for you.
+Needs Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv run pytest          # every LLM call mocked, API keys stripped
+uv sync --extra embed      # leave out --extra embed to skip torch (no similar solves)
+cp .env.example .env       # then add an Anthropic or OpenRouter API key
+uv run coach init          # creates the database, loads the problem catalog
+uv run coach-web           # http://127.0.0.1:8000
+```
+
+- **The model:** `COACH_MODEL` in `.env` picks it: Claude Sonnet 5 by default, or a free model
+  through [OpenRouter](https://openrouter.ai). [.env.example](.env.example) explains both. Only
+  tagging and reviews call it; opening a page never does.
+- **Your data:** `data/coach.db` is gitignored and is the only copy of your history, so back it up.
+  `COACH_DB=/tmp/scratch.db` runs any command on a throwaway database.
+- **Local only:** the server has no authentication and listens on localhost, so keep it there.
+- **From the terminal:** `uv run coach enrich` tags what the AI missed, and
+  `uv run coach similar <number>` lists the five most similar problems you solved. After an upgrade, run
+  `uv run coach init` again.
+
+## Tests
+
+```bash
+uv run playwright install chromium   # once, for the browser tests; without it they skip
+uv run pytest                        # no network, no API keys: every AI call is mocked
 uv run ruff check .
 ```
 
-`tests/browser/` loads every page in a real Chromium and fails if any script
-throws or leaves its page on the loading text — the one failure the other suites
-cannot see, since they never execute the JavaScript. It starts `coach-web` itself
-on a temporary database, so it needs no setup beyond the browser binary, which is
-a separate download from `uv sync`:
-
-```bash
-uv run playwright install chromium
-```
-
-Without it that test skips and the rest of the suite still passes.
-
-## How it works
-
-Everything the LLM does here is **measured**, not assumed - on Sonnet 5, the default
-model; no free model is scored. On 32 problems the review prompt
-was never tuned on, 10 of them Hard and drawn by a fixed seed, review feedback catches 88%
-of planted flaws (74/84) and calls correct code wrong on 3% of correct solutions (2/59).
-Ground truth comes from *executing* the code rather than from opinion, and every correct
-solution in that set was written outside this repo. An earlier prompt scored 97% and 0%
-on the problems it was tuned on and 82% on held-out ones: that gap is what a held-out set
-is for.
-
-How the parts fit together is in **[docs/DESIGN.md](docs/DESIGN.md)**. How each part is
-designed, in more depth:
-[docs/database.md](docs/database.md), [docs/history.md](docs/history.md),
-[docs/logic.md](docs/logic.md), [docs/llm.md](docs/llm.md),
-[docs/search.md](docs/search.md), [docs/web.md](docs/web.md),
-[docs/testing.md](docs/testing.md), [docs/evals.md](docs/evals.md).
+How the tests are built: [docs/testing.md](docs/testing.md).
