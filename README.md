@@ -87,15 +87,28 @@ Every run: [evals/RESULTS.md](evals/RESULTS.md).
 
 ## Running it
 
-Needs Python 3.12 and [uv](https://docs.astral.sh/uv/).
+Needs Linux, git and [uv](https://docs.astral.sh/uv/), which downloads a matching Python by itself.
+To install uv, run this and then open a new terminal:
 
 ```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Then:
+
+```bash
+git clone https://github.com/AvivE453/leetcode-coach.git
+cd leetcode-coach
 uv sync --extra embed      # leave out --extra embed to skip torch (no similar solves)
 cp .env.example .env       # then add an Anthropic or OpenRouter API key
 uv run coach init          # creates the database, loads the problem catalog
 uv run coach-web           # http://127.0.0.1:8000
 ```
 
+- **`uv: command not found`:** uv is installed in `~/.local/bin`, and your terminal doesn't look
+  there. Add `export PATH="$HOME/.local/bin:$PATH"` to `~/.bashrc` and open a new terminal.
+- **`address already in use`:** another program holds port 8000. Pick another port:
+  `COACH_WEB_PORT=8001 uv run coach-web`.
 - **The model:** `COACH_MODEL` in `.env` picks it: Claude Sonnet 5 by default, or a free model
   through [OpenRouter](https://openrouter.ai). [.env.example](.env.example) explains both. Only
   tagging and reviews call it; opening a page never does.
