@@ -35,7 +35,7 @@ runs while SQLite holds a write lock, which would make every other write wait fo
 that fails has written nothing, so there is nothing to roll back.
 
 **Every answer records where it came from.** Each `enrichments` and `reviews` row stores the
-model's name and the prompt's version (`PROMPT_VERSION`: `enrich-v6`, `review-v7`). When a
+model's name and the prompt's version (`PROMPT_VERSION`: `enrich-v6`, `review-v8`). When a
 prompt changes, the rows written under the old one can be found and re-bought one call each
 (`coach enrich --retag` re-tags everything; there is no partial re-tag yet), instead of every
 row looking alike.
@@ -165,6 +165,9 @@ invented:
   to 10^4 nodes as an edge case, though LeetCode runs it, and the cap at 2 lapsed a correct
   solve. An iterative rewrite is suggested only when it improves the complexity or the problem
   calls for it.
+- A missing import is never an issue (`review-v8`): LeetCode imports the common standard library
+  itself, but `review-v7` called a correct heap solution a `bug` for using `heapq` without
+  importing it, and the cap at 1 lowered its grade.
 - A correct, optimal solution gets an empty issues list, and every strength must point at
   something visible in the code, never generic praise.
 
@@ -186,8 +189,8 @@ Terse code whose correctness rests on an unexplained trick draws long thinking: 
 
 **How good it is** is measured by the evals, not assumed: `review-v6` caught 88% of the planted
 flaws on held-out problems and called proven-correct code wrong 3% of the time
-([evals/RESULTS.md](../evals/RESULTS.md)). `review-v7` added only the recursion rule and is not
-scored yet.
+([evals/RESULTS.md](../evals/RESULTS.md)). `review-v7` added only the recursion rule
+and `review-v8` only the import rule; neither is scored yet.
 
 ## When the model cannot answer
 

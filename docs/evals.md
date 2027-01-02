@@ -33,8 +33,8 @@ On `bank-v5`'s held-out test split (32 problems the prompt was never tuned on), 
 `claude-sonnet-5` reached **88% recall** (74/84, 95% Wilson interval 79-93%) and a **3%
 false-positive rate** (2/59, 1-12%). The interval says how far a rate could move on the sample
 size alone: when two versions' intervals overlap, neither can be called better. The coach now
-sends `review-v7`, which added only the recursion rule ([llm.md](llm.md#reviewing-a-solve)) and
-is not scored yet.
+sends `review-v8`, which adds only the recursion and import rules
+([llm.md](llm.md#reviewing-a-solve)) and is not scored yet.
 
 ## The bank: one file per problem
 
@@ -234,7 +234,7 @@ the enrichment cache, embeds them and the raw code locally, and on the 21 hand-l
 [evals/pairs.py](../evals/pairs.py), problems sharing a technique and not merely a topic, checks in
 both directions whether each is in the other's top five.
 
-**What is not scored yet.** The coach sends `review-v7` and tags with `enrich-v6`; the published
+**What is not scored yet.** The coach sends `review-v8` and tags with `enrich-v6`; the published
 numbers are `review-v6`'s (feedback) and `enrich-v5`'s, on 29 solutions (enrichment and retrieval).
 The corpus has since grown to 50. A dry-run on 2026-11-02 counted what scoring them would buy: 145
 review calls (about $3.77) and 50 enrichment calls (about $1.30).
